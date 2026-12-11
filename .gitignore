@@ -1,0 +1,6 @@
+# Fontes baixadas: os empenhos trazem CPF de pessoas físicas e o cadastro CNPJ traz o quadro de sócios.
+# Nada disso vai para o repositório nem para o site: só os arquivos agregados de site/dados.
+trabalho/
+__pycache__/
+*.pyc
+.claude/

@@ -1,0 +1,84 @@
+# Baixa os dados uma vez por semana, gera os arquivos do painel e publica o site no GitHub Pages.
+# Também roda a cada push na main (só publica, sem baixar) e pelo botão "Run workflow" (baixa e publica).
+name: Atualizar e publicar o painel
+
+on:
+  schedule:
+    - cron: "0 9 * * 1"   # segunda-feira, 06h em Brasília
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write    # para gravar site/dados atualizado no repositório
+  pages: write
+  id-token: write
+
+concurrency:
+  group: painel
+  cancel-in-progress: false
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    environment:
+      name: github-pages
+      url: ${{ steps.publicar.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # Cache das consultas lentas (PNCP e CNPJ) entre uma execução e outra.
+      # Fica no cache do GitHub Actions, que não é público, e nunca entra no site.
+      - name: Restaurar cache das fontes
+        if: github.event_name != 'push'
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            trabalho/pncp
+            trabalho/cnpj
+            trabalho/sancoes
+          key: fontes-${{ github.run_id }}
+          restore-keys: fontes-
+
+      - name: Baixar fontes e gerar os dados
+        if: github.event_name != 'push'
+        run: python scripts/atualizar.py trabalho site/dados
+
+      - name: Conferir que não há CPF nos dados publicados
+        run: python scripts/checar_cpf.py site/dados
+
+      - name: Guardar cache das fontes
+        if: always() && github.event_name != 'push'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            trabalho/pncp
+            trabalho/cnpj
+            trabalho/sancoes
+          key: fontes-${{ github.run_id }}
+
+      - name: Gravar os dados novos no repositório
+        if: github.event_name != 'push'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/dados
+          if git diff --cached --quiet; then
+            echo "Sem mudança nos dados."
+          else
+            git commit -m "Atualiza os dados do painel"
+            git push
+          fi
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - name: Publicar no GitHub Pages
+        id: publicar
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lençóis Paulista 2026 — compras e contas (análise independente)</title>
+<meta name="description" content="Receita, despesa, compras e pontos de atenção da Prefeitura de Lençóis Paulista em 2026, a partir dos dados abertos do Portal da Transparência. Análise independente.">
+<link rel="stylesheet" href="estilo.css">
+<style>
+.lp{display:flex;flex-direction:column;gap:var(--cds-gap-xl);font-family:var(--font-anthropic-sans);color:var(--color-fg)}
+.lp h1{font-family:var(--font-anthropic-serif);font-weight:400;font-size:var(--cds-font-size-title);line-height:1.2;margin:0}
+.lp h2{font-size:var(--cds-font-size-heading);font-weight:var(--cds-font-weight-medium);margin:0 0 var(--cds-gap-xs)}
+.lp h3{font-size:var(--cds-font-size-body);font-weight:var(--cds-font-weight-medium);margin:0 0 var(--cds-gap-sm)}
+.lp p{margin:0}
+.lp-lead{font-size:var(--cds-font-size-body);line-height:1.5;max-width:72ch;margin-top:var(--cds-gap-sm)!important}
+.lp-lead b,.lp-texto b{font-weight:var(--cds-font-weight-medium);font-variant-numeric:tabular-nums}
+.lp-muted{color:var(--color-fg-muted);font-size:var(--cds-font-size-caption);line-height:1.45}
+.lp-topo .lp-muted{margin-top:var(--cds-gap-sm)}
+.lp-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:var(--cds-gap-md)}
+.lp-card{background:var(--color-panel);border:1px solid var(--color-border-line);border-radius:var(--cds-radius);padding:var(--cds-pad-lg);min-width:0;display:flex;flex-direction:column;gap:var(--cds-gap-sm)}
+.lp-card-t{font-size:var(--cds-font-size-body)!important;margin:0!important}
+.lp-janela{color:var(--color-fg-muted);font-size:var(--cds-font-size-caption)}
+.lp-big{font-family:var(--font-anthropic-serif);font-weight:400;font-size:var(--cds-font-size-title);font-variant-numeric:tabular-nums;line-height:1.15;white-space:nowrap}
+.lp-grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:var(--cds-gap-md)}
+.lp-secao{display:flex;flex-direction:column;gap:var(--cds-gap-md)}
+.lp-texto{line-height:1.5;max-width:72ch}
+.lp-graf{position:relative;min-height:140px}
+.lp-graf-mensal{min-height:240px}
+.lp-graf svg{display:block;overflow:visible}
+.lp-eixo text{fill:var(--cds-text-secondary);font-size:var(--cds-font-size-caption);font-variant-numeric:tabular-nums}
+.lp-grade line{stroke:var(--cds-chart-grid);stroke-width:1}
+.lp-faixa{fill:var(--cds-chart-muted);opacity:.18}
+.lp-legenda{list-style:none;display:flex;flex-wrap:wrap;gap:var(--cds-gap-md);padding:0;margin:0;font-size:var(--cds-font-size-caption);color:var(--color-fg-muted)}
+.lp-legenda i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.lp-barras{display:flex;flex-direction:column;gap:4px}
+.lp-barra{display:grid;grid-template-columns:minmax(110px,40%) 1fr auto;align-items:center;gap:8px;font-size:var(--cds-font-size-caption);padding:3px 4px;border-radius:4px}
+.lp-barra.lp-ativo{background:var(--color-bg)}
+.lp-barra-rot{overflow-wrap:anywhere;line-height:1.3}
+.lp-barra-trilho{display:block;height:12px}
+.lp-barra-b{display:block;height:100%;border-radius:0 4px 4px 0}
+.lp-barra-v{font-variant-numeric:tabular-nums;color:var(--color-fg-muted);white-space:nowrap;text-align:right;min-width:4.5em}
+.lp-estreito .lp-barra{grid-template-columns:1fr auto;row-gap:2px}
+.lp-estreito .lp-barra-rot{grid-column:1/-1}
+.lp-tip{position:absolute;z-index:5;pointer-events:none;background:var(--cds-surface-popover);border:1px solid var(--cds-border);box-shadow:var(--cds-shadow-popover);border-radius:6px;padding:6px 9px;font-size:var(--cds-font-size-caption);color:var(--cds-text-secondary);white-space:nowrap;line-height:1.45}
+.lp-tip-t{color:var(--color-fg);font-weight:var(--cds-font-weight-medium)}
+.lp-tabwrap{overflow-x:auto}
+.lp-tab{width:100%;border-collapse:collapse;font-size:var(--cds-font-size-caption)}
+.lp-tab th{text-align:left;font-weight:var(--cds-font-weight-medium);color:var(--color-fg-muted);border-bottom:1px solid var(--color-border-line);padding:6px 8px;white-space:nowrap}
+.lp-tab td{padding:6px 8px;border-bottom:1px solid var(--color-border-line);vertical-align:top}
+.lp-tab .lp-num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.lp-minicel{width:20%;min-width:70px;vertical-align:middle!important}
+.lp-mini{display:block;width:100%;height:10px}
+.lp-mini i{display:block;height:100%;border-radius:0 4px 4px 0}
+.lp-aviso{color:var(--color-fg-muted);font-size:var(--cds-font-size-caption)}
+.lp-notas{font-size:var(--cds-font-size-caption);color:var(--color-fg-muted);line-height:1.5}
+.lp-notas summary{cursor:pointer;color:var(--color-fg)}
+.lp-notas ul{margin:var(--cds-gap-sm) 0 0;padding-left:1.2em}
+.lp-notas li+li{margin-top:4px}
+</style>
+</head>
+<body>
+<main class="pagina">
+<div class="lp">
+  <header class="lp-topo" id="topo">
+    <h1>Lençóis Paulista 2026: receita, despesa e compras</h1>
+    <p class="lp-lead">Em 2026 a Prefeitura arrecadou <b class="dash-skeleton" data-draw="cel" data-source="indicadores" data-field="valor" data-where="indicador=receita_liquida" data-fmt="curto">—</b> e pagou <b class="dash-skeleton" data-draw="cel" data-source="indicadores" data-field="valor" data-where="indicador=despesa_paga" data-fmt="curto">—</b>, <b class="dash-skeleton" data-draw="cel" data-source="indicadores" data-field="valor" data-where="indicador=pct_pago" data-fmt="pct">—</b> do que empenhou. Nas compras, <b class="dash-skeleton" data-draw="cel" data-source="indicadores" data-field="valor" data-where="indicador=pct_dispensa" data-fmt="pct">—</b> dos processos foram dispensas de licitação, e <b class="dash-skeleton" data-draw="cel" data-source="indicadores" data-field="valor" data-where="indicador=dispensas_ate_1mil" data-fmt="int">—</b> delas não passaram de R$ 1 mil.</p>
+    <p class="lp-muted">Análise independente feita com os dados abertos do Portal da Transparência de Lençóis Paulista, exportados em <span class="dash-skeleton" data-draw="cel" data-source="indicadores" data-field="exportado_em" data-row="0" data-fmt="data">—</span>. Não é uma publicação oficial da Prefeitura.</p>
+  </header>
+
+  <section class="lp-tiles" id="resumo" aria-label="Resumo">
+    <div class="lp-card" id="card-receita">
+      <h2 class="lp-card-t">Receita líquida arrecadada</h2>
+      <span class="lp-janela">Acumulado de 2026</span>
+      <span class="lp-big dash-skeleton" data-draw="cel" data-source="indicadores" data-field="valor" data-where="indicador=receita_liquida" data-fmt="curto">—</span>
+      <p class="lp-muted">Já descontadas as deduções para o Fundeb e outras: <span class="dash-skeleton" data-draw="cel" data-source="indicadores" data-field="valor" data-where="indicador=deducoes" data-fmt="curto">—</span>.</p>
+    </div>
+    <div class="lp-card" id="card-empenhado">
+      <h2 class="lp-card-t">Despesa empenhada</h2>
+      <span class="lp-janela">Acumulado de 2026</span>
+      <span class="lp-big dash-skeleton" data-draw="cel" data-source="indicadores" data-field="valor" data-where="indicador=despesa_empenhada" data-fmt="curto">—</span>
+      <p class="lp-muted">Só em janeiro foram <span class="dash-skeleton" data-draw="cel" data-source="mensal" data-field="empenhado" data-where="mes=2026-01" data-fmt="curto">—</span>: contratos anuais e folha costumam ser empenhados de uma vez no início do ano.</p>
+    </div>
+    <div class="lp-card" id="card-pago">
+      <h2 class="lp-card-t">Despesa paga</h2>
+      <span class="lp-janela">Acumulado de 2026</span>
+      <span class="lp-big dash-skeleton" data-draw="cel" data-source="indicadores" data-field="valor" data-where="indicador=despesa_paga" data-fmt="curto">—</span>
+      <p class="lp-muted"><span class="dash-skeleton" data-draw="cel" data-source="indicadores" data-field="valor" data-where="indicador=pct_pago" data-fmt="pct">—</span> do valor empenhado.</p>
+    </div>
+    <div class="lp-card" id="card-compras">
+      <h2 class="lp-card-t">Processos de compra</h2>
+      <span class="lp-janela">Abertos em 2026, sem os cancelados</span>
+      <span class="lp-big dash-skeleton" data-draw="cel" data-source="indicadores" data-field="valor" data-where="indicador=processos_compra" data-fmt="int">—</span>
+      <p class="lp-muted"><span class="dash-skeleton" data-draw="cel" data-source="indicadores" data-field="valor" data-where="indicador=processos_dispensa" data-fmt="int">—</span> são dispensas de licitação, que somam <span class="dash-skeleton" data-draw="cel" data-source="indicadores" data-field="valor" data-where="indicador=valor_dispensas" data-fmt="curto">—</span>.</p>
+    </div>
+  </section>
+
+  <section class="lp-card" id="mensal">
+    <h2>Receita e pagamentos por mês</h2>
+    <p class="lp-muted">Quanto entrou e quanto foi pago em cada mês. O mês da exportação aparece mais claro porque ainda está parcial. Aponte um mês para ver os valores.</p>
+    <ul class="lp-legenda"><li><i data-cor="0"></i>Receita</li><li><i data-cor="1"></i>Pago</li></ul>
+    <div class="lp-graf lp-graf-mensal" data-draw="g-mensal" data-source="mensal"></div>
+  </section>
+
+  <div class="lp-grid2">
+    <section class="lp-card" id="receita">
+      <h2>De onde vem a receita</h2>
+      <p class="lp-muted">Receita bruta por origem. As transferências correntes, do Estado e da União, são <b class="dash-skeleton" data-draw="cel" data-source="pct_transferencias" data-fmt="pct">—</b> do total.</p>
+      <div class="lp-graf" data-draw="g-origem" data-source="receita_origem"></div>
+    </section>
+    <section class="lp-card" id="despesa">
+      <h2>Para onde vai a despesa</h2>
+      <p class="lp-muted">Valor empenhado por secretaria. Aponte uma barra para ver quanto já foi pago.</p>
+      <div class="lp-graf" data-draw="g-secretaria" data-source="despesa_secretaria"></div>
+    </section>
+  </div>
+
+  <section class="lp-card" id="compras">
+    <h2>Compras por modalidade</h2>
+    <p class="lp-muted">Processos abertos em 2026 e valor empenhado com cada modalidade. O empenhado também paga compras de processos de anos anteriores, por isso há modalidade sem processo em 2026 e com valor empenhado.</p>
+    <div class="lp-tabwrap">
+      <table class="lp-tab" id="tab-compras" data-source="compras_modalidade" data-row-key="modalidade">
+        <thead><tr><th data-field="modalidade">Modalidade</th><th class="lp-num" data-field="processos" data-fmt="int">Processos</th><th class="lp-num" data-field="itens" data-fmt="int">Itens</th><th class="lp-num" data-field="empenhado" data-fmt="brl">Empenhado</th><th data-bar="empenhado"><span hidden>Empenhado em barra</span></th></tr></thead>
+        <tbody data-draw="tabela"></tbody>
+      </table>
+    </div>
+    <p class="lp-muted">No pregão, a base de licitações traz o valor registrado em ata, não o comprado. Por isso a comparação usa o valor empenhado.</p>
+  </section>
+
+  <section class="lp-secao" id="dispensas">
+    <h2>Dispensas de licitação</h2>
+    <p class="lp-texto">Foram <b class="dash-skeleton" data-draw="cel" data-source="indicadores" data-field="valor" data-where="indicador=processos_dispensa" data-fmt="int">—</b> dispensas em 2026, e a maioria é de valor baixo: <b class="dash-skeleton" data-draw="cel" data-source="indicadores" data-field="valor" data-where="indicador=dispensas_ate_1mil" data-fmt="int">—</b> não passaram de R$ 1 mil.</p>
+    <div class="lp-grid2">
+      <div class="lp-card" id="faixas">
+        <h3>Dispensas por faixa de valor</h3>
+        <div class="lp-graf" data-draw="g-faixa" data-source="dispensas_faixa"></div>
+      </div>
+      <div class="lp-card" id="finalidades">
+        <h3>Finalidades que mais somam</h3>
+        <div class="lp-graf" data-draw="g-finalidade" data-source="dispensas_finalidade"></div>
+      </div>
+    </div>
+    <div class="lp-card" id="lotes">
+      <h3>Onde olhar primeiro: muitas dispensas da mesma finalidade no mesmo dia</h3>
+      <p class="lp-muted">Não é prova de fracionamento. Pode ser lançamento em lote de ordens de serviço, mas são os casos que pedem conferência.</p>
+      <div class="lp-tabwrap">
+        <table class="lp-tab" id="tab-lotes" data-source="dispensas_lotes" data-row-key="chave">
+          <thead><tr><th data-field="data" data-fmt="txt">Data</th><th data-field="finalidade" data-fmt="txt">Finalidade</th><th class="lp-num" data-field="processos" data-fmt="int">Dispensas</th><th class="lp-num" data-field="valor" data-fmt="brl">Valor somado</th></tr></thead>
+          <tbody data-draw="tabela"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="lp-card" id="fornecedores">
+    <h2>Maiores fornecedores</h2>
+    <p class="lp-muted">Empresas (CNPJ) com mais valor empenhado em compras em 2026. Pessoas físicas não são listadas: <span class="dash-skeleton" data-draw="cel" data-source="indicadores" data-field="valor" data-where="indicador=pf_credores" data-fmt="int">—</span> delas receberam <span class="dash-skeleton" data-draw="cel" data-source="indicadores" data-field="valor" data-where="indicador=pf_empenhado" data-fmt="curto">—</span> em empenhos de compras.</p>
+    <div class="lp-tabwrap">
+      <table class="lp-tab" id="tab-fornecedores" data-source="fornecedores" data-row-key="cnpj">
+        <thead><tr><th data-field="fornecedor" data-fmt="txt">Fornecedor</th><th data-field="cnpj" data-fmt="txt">CNPJ</th><th data-field="modalidade_principal" data-fmt="txt">Modalidade principal</th><th class="lp-num" data-field="empenhos" data-fmt="int">Empenhos</th><th class="lp-num" data-field="empenhado" data-fmt="brl">Empenhado</th><th class="lp-num" data-field="pago" data-fmt="brl">Pago</th></tr></thead>
+        <tbody data-draw="tabela"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="lp-card" id="contratos">
+    <h2>Contratos de 2026</h2>
+    <p class="lp-muted"><span class="dash-skeleton" data-draw="cel" data-source="indicadores" data-field="valor" data-where="indicador=contratos_qtd" data-fmt="int">—</span> contratos, que somam <span class="dash-skeleton" data-draw="cel" data-source="indicadores" data-field="valor" data-where="indicador=contratos_valor" data-fmt="curto">—</span> contratados.</p>
+    <div class="lp-tabwrap">
+      <table class="lp-tab" id="tab-contratos" data-source="contratos_tipo" data-row-key="tipo">
+        <thead><tr><th data-field="tipo" data-fmt="txt">Tipo</th><th class="lp-num" data-field="contratos" data-fmt="int">Contratos</th><th class="lp-num" data-field="contratado" data-fmt="brl">Contratado</th><th class="lp-num" data-field="pago" data-fmt="brl">Pago</th></tr></thead>
+        <tbody data-draw="tabela"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="lp-secao" id="atencao">
+    <h2>Pontos de atenção</h2>
+    <p class="lp-texto">Cruzamentos dos empenhos de 2026 com o PNCP, com o cadastro de CNPJ da Receita Federal e com as listas de sanções da CGU. Um ponto de atenção <b>não é prova de irregularidade</b>: mostra onde vale pedir explicação à Prefeitura ou abrir o processo. Os dados vêm de registros públicos e podem ter erros de lançamento na origem. Nas compras sem licitação, quem escolhe a modalidade é a Prefeitura: o fornecedor aparece para identificar a compra, não como responsável por ela.</p>
+    <p class="lp-texto">O sinal mais forte é o volume de dispensas por valor. Em <b class="dash-skeleton" data-draw="cel" data-source="alertas_resumo" data-field="casos" data-where="chave=natureza" data-fmt="int">—</b> naturezas de despesa, pelo critério usado aqui, as dispensas somaram no ano mais que o limite do inciso usado como amparo, num total de <b class="dash-skeleton" data-draw="cel" data-source="alertas_resumo" data-field="valor" data-where="chave=natureza" data-fmt="curto">—</b>.</p>
+
+    <div class="lp-card" id="atencao-resumo">
+      <h3>Resumo dos pontos de atenção</h3>
+      <div class="lp-tabwrap">
+        <table class="lp-tab" id="tab-atencao-resumo" data-source="alertas_resumo" data-row-key="chave">
+          <thead><tr><th data-field="ponto" data-fmt="txt">Ponto de atenção</th><th data-field="criterio" data-fmt="txt">Critério</th><th class="lp-num" data-field="casos" data-fmt="int">Casos</th><th class="lp-num" data-field="valor" data-fmt="brl">Valor envolvido</th></tr></thead>
+          <tbody data-draw="tabela"></tbody>
+        </table>
+      </div>
+      <p class="lp-muted">Valor envolvido: empenhos ou pagamentos ligados aos casos. Nas linhas de dispensa perto ou acima do limite, é o valor das próprias dispensas no PNCP.</p>
+    </div>
+
+    <div class="lp-card" id="atencao-natureza">
+      <h3>Dispensas por valor acima do limite anual, por natureza de despesa</h3>
+      <p class="lp-muted">A Lei 14.133 (art. 75, § 1º) manda somar no ano as dispensas por valor de objetos da mesma natureza. Limites de 2026: R$ 130.984,20 no inciso I (obras, engenharia e manutenção de veículos) e R$ 65.492,11 no inciso II (demais compras e serviços). Aqui aparecem as 15 naturezas com maior excesso em reais.</p>
+      <div class="lp-tabwrap">
+        <table class="lp-tab" id="tab-atencao-natureza" data-source="alertas_natureza" data-row-key="chave">
+          <thead><tr><th data-field="natureza" data-fmt="txt">Natureza da despesa</th><th data-field="inciso" data-fmt="txt">Amparo</th><th class="lp-num" data-field="empenhado" data-fmt="brl">Empenhado</th><th class="lp-num" data-field="vezes" data-fmt="x">Vezes o limite</th><th class="lp-num" data-field="processos" data-fmt="int">Dispensas</th><th class="lp-num" data-field="fornecedores" data-fmt="int">Fornecedores</th><th data-field="maior_fornecedor" data-fmt="txt">Maior fornecedor</th><th class="lp-num" data-field="maior_pct" data-fmt="pct">Parcela dele</th></tr></thead>
+          <tbody data-draw="tabela"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="lp-card" id="atencao-fornecedor">
+      <h3>Mesmo fornecedor, mesma natureza, acima do limite anual</h3>
+      <p class="lp-muted">Um único fornecedor recebeu no ano, em dispensas por valor da mesma natureza, mais que o limite do inciso. Se uma compra grande foi dividida em pedidos menores, é aqui que isso costuma aparecer, mas a decisão de dispensar a licitação é da Prefeitura. Internações, vagas de acolhimento e outros atendimentos contratados caso a caso, às vezes por ordem judicial, também aparecem aqui sem indicar divisão de compra. Aqui estão os 15 casos com maior excesso em reais.</p>
+      <div class="lp-tabwrap">
+        <table class="lp-tab" id="tab-atencao-fornecedor" data-source="alertas_fornecedor_natureza" data-row-key="chave">
+          <thead><tr><th data-field="fornecedor" data-fmt="txt">Fornecedor</th><th data-field="cnpj" data-fmt="txt">CNPJ</th><th data-field="natureza" data-fmt="txt">Natureza da despesa</th><th data-field="inciso" data-fmt="txt">Amparo</th><th class="lp-num" data-field="dispensas" data-fmt="int">Dispensas</th><th class="lp-num" data-field="empenhado" data-fmt="brl">Empenhado</th><th class="lp-num" data-field="vezes" data-fmt="x">Vezes o limite</th></tr></thead>
+          <tbody data-draw="tabela"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="lp-grid2">
+      <div class="lp-card" id="atencao-faixa">
+        <h3>Valor de cada dispensa perto do limite</h3>
+        <p class="lp-muted">Dispensas por valor de 2026, pelo valor publicado no PNCP em relação ao limite do seu inciso. Se houvesse pedidos ajustados para caber no limite, a barra de 90% a 100% ficaria bem maior que a de 80% a 90%. Outras <span class="dash-skeleton" data-draw="cel" data-source="alertas_info" data-field="valor" data-where="chave=abaixo_50" data-fmt="int">—</span> dispensas ficaram abaixo de 50% do limite e não aparecem.</p>
+        <div class="lp-graf" data-draw="g-faixa-limite" data-source="alertas_faixa_limite"></div>
+      </div>
+      <div class="lp-card" id="atencao-socios">
+        <h3>Fornecedores com sócio em comum</h3>
+        <p class="lp-muted">Empresas diferentes, com o mesmo sócio, que receberam por dispensa na mesma natureza de despesa. Ter sócio em comum não é irregular. Só seria problema se essas empresas tivessem apresentado cotações uma contra a outra na mesma compra, o que estes dados não mostram. O nome do sócio não é mostrado.</p>
+        <div class="lp-tabwrap">
+          <table class="lp-tab" id="tab-atencao-socios" data-source="alertas_socios" data-row-key="chave">
+            <thead><tr><th data-field="empresas" data-fmt="txt">Empresas</th><th data-field="natureza_principal" data-fmt="txt">Natureza em comum que mais soma</th><th class="lp-num" data-field="empenhado_comum" data-fmt="brl">Empenhado nas naturezas em comum</th></tr></thead>
+            <tbody data-draw="tabela"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="lp-card" id="atencao-casos">
+      <h3>Casos por fornecedor ou processo</h3>
+      <p class="lp-muted">Sanção registrada no período dos empenhos, cadastro na Receita, MEI acima do teto, empresa recém-aberta, dispensa acima do limite e pagamento antes da liquidação. Cada linha descreve o que os registros mostram e indica o processo, para conferência. Empresário individual, inclusive MEI, aparece sem o nome e com o CNPJ parcial, porque os dois levam à pessoa.</p>
+      <div class="lp-tabwrap">
+        <table class="lp-tab" id="tab-atencao-casos" data-source="alertas_casos" data-row-key="chave">
+          <thead><tr><th data-field="sinal" data-fmt="txt">Sinal</th><th data-field="fornecedor" data-fmt="txt">Fornecedor</th><th data-field="cnpj" data-fmt="txt">CNPJ</th><th data-field="detalhe" data-fmt="txt">Detalhe</th><th class="lp-num" data-field="valor" data-fmt="brl">Valor</th></tr></thead>
+          <tbody data-draw="tabela"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <details class="lp-notas" id="notas">
+    <summary>Como os números foram calculados</summary>
+    <ul>
+      <li>Fonte: API de dados abertos do Portal da Transparência de Lençóis Paulista, bases de receita, despesa (empenhos), licitações e contratos de 2026. Este site baixa os dados de novo uma vez por semana; a data da exportação usada aparece no topo da página.</li>
+      <li>Receita líquida: soma de todas as receitas lançadas, já descontadas as deduções para o Fundeb e outras.</li>
+      <li>Empenhado: cada empenho é contado uma vez, e as anulações entram com valor negativo.</li>
+      <li>Pago: cada pagamento é contado uma vez por empenho (mesma data, valor e nota fiscal), porque o portal repete a linha do pagamento quando uma liquidação é estornada e refeita.</li>
+      <li>Na conferência feita ao montar o painel, em dezembro de 2026, a receita e o empenhado bateram com a página inicial do portal, e o pago ficou menos de 0,01% abaixo dela.</li>
+      <li>O valor liquidado não aparece: o portal repete esse valor em parte dos empenhos.</li>
+      <li>Compras: processos não cancelados da base de licitações. O campo de vencedor dessa base vem vazio, por isso os fornecedores saem dos empenhos.</li>
+      <li>Fornecedores: só empresas com CNPJ, em empenhos de compras (fora adiantamentos, folha e repasses, que o portal classifica como "Outros").</li>
+      <li>Pontos de atenção: o inciso de cada dispensa vem do amparo legal publicado no PNCP. <span class="dash-skeleton" data-draw="cel" data-source="alertas_info" data-field="valor" data-where="chave=cobertura_pncp" data-fmt="pct">—</span> das dispensas de 2026 com empenho já estavam no PNCP; as que faltam ficam fora das somas, que ainda podem crescer.</li>
+      <li>Limites de 2026 para dispensa por valor: Decreto 12.807/2025, em vigor desde 1º de janeiro. A natureza da despesa do empenho é usada como aproximação do "ramo de atividade" da lei; a Prefeitura pode agrupar de outro jeito, por exemplo pela classe do item no catálogo. Energia elétrica fica de fora, porque é comprada da distribuidora local, sem concorrência possível.</li>
+      <li>Sanções: listas CEIS e CNEP da CGU de <span class="dash-skeleton" data-draw="cel" data-source="alertas_info" data-field="valor" data-where="chave=data_sancoes" data-fmt="txt">—</span>. Conta só sanção que impede contratar e alcança o Município: aplicada pela própria Prefeitura, declaração de inidoneidade ou decisão judicial com abrangência em todas as esferas. Impedimento aplicado por outro órgão vale só no ente que aplicou (Lei 14.133, art. 156, § 4º) e fica de fora, assim como multa. A sanção vale para a empresa inteira, por isso o cruzamento usa a raiz do CNPJ, que junta matriz e filiais. Empenho feito durante a sanção pode vir de contrato ou ata assinados antes dela.</li>
+      <li>Cadastro dos fornecedores: dados públicos da Receita Federal consultados pela BrasilAPI, com cada consulta refeita a cada 30 dias; situação cadastral e opção pelo MEI são as dessa consulta. MEI acima do teto: pagamentos recebidos da Prefeitura em 2026 enquanto optante pelo MEI, contra o teto anual de R$ 81 mil (R$ 97,2 mil com a tolerância de 20%). Empresa recém-aberta: aberta até 180 dias antes do primeiro empenho de 2026, com R$ 50 mil ou mais empenhados. Aluguel de imóvel fica de fora, porque nele o que se escolhe é o imóvel, e é comum o dono abrir uma empresa só para alugá-lo.</li>
+      <li>Sócio em comum: mesmo nome e mesmos dígitos visíveis do CPF no quadro de sócios. Matriz e filiais contam como uma empresa só.</li>
+      <li>Testados e deixados de fora por não serem confiáveis com estes dados: capital social baixo (o cadastro traz capital zero até para empresas grandes), contrato com empenho acima de 25% do contratado (o portal soma o empenhado por processo, não por contrato) e preço unitário fora da curva (a base de licitações agrupa itens genéricos).</li>
+    </ul>
+  </details>
+
+  <footer class="lp-rodape">
+    <p>O código que baixa e calcula tudo e os arquivos de dados agregados (pasta <code>site/dados</code>) estão no <a href="https://github.com/anticorrupcaobrasil32-lang/painel-lencois-paulista">repositório do projeto</a>. Dados de pessoas físicas não são publicados.</p>
+  </footer>
+</div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+<script src="dash.js"></script>
+<script src="painel.js"></script>
+</body>
+</html>
