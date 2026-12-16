@@ -60,18 +60,33 @@ def moeda(v):
     return "R$ " + f"{v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
 
-# ---------------------------------------------------------------- empenhos (mesma regra do gerar_painel.py)
-empenhos = {}
+# ---------------------------------------------------------------- empenhos, com as anulações descontadas
+# Na DSP cada movimento do empenho tem número próprio: "NNNNN-01" é o empenho original e "NNNNN-02", "-03"...
+# são anulações (estorno total ou parcial, valor negativo), com o mesmo credor, processo, unidade e natureza.
+# Dentro de um movimento, o "Valor Empenhado" se repete em todas as linhas (uma por liquidação/pagamento):
+# conta uma vez por (número, data), como no gerar_painel.py. Aqui os movimentos se juntam no empenho original,
+# e o empenhado é o líquido. Empenho anulado por inteiro fica com zero e não entra nos pontos de atenção.
+movimentos = {}
 for p in glob.glob(os.path.join(ENT, "portal", "DSP_*.json")):
     d = json.load(open(p, encoding="utf-8-sig"))
     assert d.get("Status") == "OK", p
     for r in d["Valores"]:
-        k = (r["Nro Empenho"], r["Data Empenho"])
-        e = empenhos.setdefault(k, {"r": r, "empenhado": num(r["Valor Empenhado"]), "pagos": {}, "linhas": []})
-        e["linhas"].append(r)
+        m = movimentos.setdefault((r["Nro Empenho"], r["Data Empenho"]), {"r": r, "valor": num(r["Valor Empenhado"]), "linhas": []})
+        m["linhas"].append(r)
+exportado = max(iso(k[1]) for k in movimentos)
+empenhos = {}
+for (nro, _), m in movimentos.items():
+    base, _, seq = nro.partition("-")
+    e = empenhos.setdefault(base, {"r": m["r"], "empenhado": 0.0, "pagos": {}, "linhas": []})
+    if seq == "01":
+        e["r"] = m["r"]  # dados do empenho original
+    e["empenhado"] += m["valor"]
+    e["linhas"] += m["linhas"]
+    for r in m["linhas"]:
         if num(r["Valor Pago"]) and r["Data Pagamento"]:
             e["pagos"][(r["Data Pagamento"], r["Valor Pago"], r["Nrp Docto Fiscal"])] = num(r["Valor Pago"])
 for e in empenhos.values():
+    e["empenhado"] = round(e["empenhado"], 2)
     r = e["r"]
     m = CNPJ_RE.match(r["Credor"].strip())
     e["cnpj"] = re.sub(r"\D", "", m.group(2)) if m else None
@@ -80,7 +95,9 @@ for e in empenhos.values():
     e["processo"] = r["Nro Processo"].strip()
     e["natureza"] = r["Natureza"].strip()
 dsp = list(empenhos.values())
-exportado = max(e["data"] for e in dsp)
+ativos = [e for e in dsp if e["empenhado"] > 0]  # empenhos que não foram anulados por inteiro
+anulados = len(dsp) - len(ativos)
+print(f"empenhos: {len(dsp)} ({len(movimentos)} movimentos); anulados por inteiro: {anulados}")
 
 # ---------------------------------------------------------------- cadastro CNPJ (BrasilAPI / Receita Federal)
 cad = {}
@@ -151,7 +168,7 @@ def inciso_de(e):
     return (x["inciso"] if x else None), bool(x)
 
 
-disp_2026 = {e["processo"] for e in dsp if e["processo"].startswith("S") and e["processo"].endswith("/" + ANO)}
+disp_2026 = {e["processo"] for e in ativos if e["processo"].startswith("S") and e["processo"].endswith("/" + ANO)}
 disp_pncp = {p for p in disp_2026 if p.split("/")[0] in pncp}
 cobertura = len(disp_pncp) / len(disp_2026)
 print(f"dispensas {ANO} nos empenhos: {len(disp_2026)}; achadas no PNCP: {len(disp_pncp)} ({cobertura:.1%})")
@@ -175,7 +192,7 @@ def caso(sinal, ordem, cnpj, detalhe, valor, ref, nome=None):
 # de dispensas de 2026 cujo amparo no PNCP é o art. 75, I ou II (dispensa por valor).
 nat = defaultdict(lambda: {"v": 0.0, "proc": set(), "forn": defaultdict(float)})
 forn_nat = defaultdict(lambda: {"v": 0.0, "proc": set()})
-for e in dsp:
+for e in ativos:
     inc, _ = inciso_de(e)
     if not inc or e["natureza"] in NATUREZAS_FORA:
         continue
@@ -224,9 +241,9 @@ FAIXAS = [(0.5, 0.6, "50–60%"), (0.6, 0.7, "60–70%"), (0.7, 0.8, "70–80%")
 faixa = {rot: {"faixa": rot, "ordem": i, "dispensas": 0, "valor": 0.0} for i, (_, _, rot) in enumerate(FAIXAS)}
 abaixo_50 = 0
 forn_proc = defaultdict(set)
-for e in dsp:
-    if e["empenhado"] > 0:
-        forn_proc[e["processo"].split("/")[0]].add(e["cnpj"] or "PF")
+proc_anulado = {e["processo"].split("/")[0] for e in dsp} - {e["processo"].split("/")[0] for e in ativos}
+for e in ativos:
+    forn_proc[e["processo"].split("/")[0]].add(e["cnpj"] or "PF")
 for proc, x in pncp.items():
     r = x["r"]
     if not x["inciso"] or r.get("situacaoCompraNome") == "Revogada":
@@ -245,7 +262,8 @@ for proc, x in pncp.items():
         caso("Dispensa acima do limite", 1, fs[0] if len(fs) == 1 else None,
              f"Dispensa {proc[1:]}/{ANO}: o valor publicado no PNCP é {pct:.0%} do limite do art. 75, {x['inciso']}, "
              f"informado como amparo. Objeto: {(r.get('objetoCompra') or '').strip()[:90]}.",
-             v, proc, nome=None if len(fs) == 1 else (f"{len(fs)} fornecedores" if fs else "Sem empenho identificado"))
+             v, proc, nome=None if len(fs) == 1 else (f"{len(fs)} fornecedores" if fs else
+                                                         "Empenho anulado" if proc in proc_anulado else "Sem empenho identificado"))
 linhas_faixa = [dict(f, valor=round(f["valor"], 2)) for f in faixa.values()]
 print("D faixas:", [(f["faixa"], f["dispensas"]) for f in linhas_faixa], "abaixo de 50%:", abaixo_50)
 
@@ -285,8 +303,8 @@ for k, x in pag_antes.items():
 # Entra como caso quando há empenho do fornecedor com data dentro do período da sanção.
 SINAL_SANCAO = "Sanção registrada no período dos empenhos"
 emp_por_raiz = defaultdict(list)
-for e in dsp:
-    if e["cnpj"] and e["empenhado"] > 0:
+for e in ativos:
+    if e["cnpj"]:
         emp_por_raiz[e["cnpj"][:8]].append(e)
 JUDICIAL = re.compile(r"VARA|TRIBUNAL|TRF|JUSTICA|JUDICI|GRAU")
 sancoes_cruzadas = 0
@@ -491,7 +509,9 @@ def salvar(nome, rows, notas=()):
 
 
 AVISO = "Ponto de atenção não é prova de irregularidade: indica onde vale pedir explicação ou olhar o processo."
-salvar("alertas_resumo", resumo, [AVISO])
+ANULACOES = (f"Cada empenho entra com as anulações (estornos) já descontadas; os {anulados} empenhos de {ANO} "
+             "anulados por inteiro ficam de fora.")
+salvar("alertas_resumo", resumo, [AVISO, ANULACOES])
 salvar("alertas_natureza", linhas_nat[:15],
        [f"{len(linhas_nat)} naturezas passam do limite; aqui as 15 com maior excesso em reais.",
         "Natureza da despesa (subelemento do empenho) usada como aproximação do 'ramo de atividade' do art. 75, § 1º.",
@@ -506,11 +526,12 @@ info = [("cobertura_pncp", round(100 * cobertura, 1), f"Dispensas de {ANO} com e
         ("abaixo_50", abaixo_50, "Dispensas por valor abaixo de 50% do limite"),
         ("sancoes_cruzadas", sancoes_cruzadas, "Registros do CEIS/CNEP com a raiz do CNPJ de um fornecedor"),
         ("cadastros", len(cad), "Fornecedores com cadastro consultado na Receita"),
+        ("empenhos_anulados", anulados, "Empenhos anulados por inteiro, fora dos pontos de atenção"),
         ("data_sancoes", br(f"{datas[-1][:4]}-{datas[-1][4:6]}-{datas[-1][6:]}"), "Data das listas CEIS/CNEP"),
         ("exportado_em", br(exportado), "Data do empenho mais recente")]
 salvar("alertas_info", [{"chave": k, "valor": v, "descricao": d} for k, v, d in info])
 casos.sort(key=lambda x: (x["ordem"], -x["valor"]))
-salvar("alertas_casos", casos, ["Empresário individual (inclui MEI) aparece sem o nome, que é o nome da pessoa."])
+salvar("alertas_casos", casos, ["Empresário individual (inclui MEI) aparece sem o nome, que é o nome da pessoa.", ANULACOES])
 salvar("alertas_socios", linhas_soc,
        ["O nome do sócio em comum não é mostrado. Empresas da mesma família ou grupo podem ter sócio em comum "
         "sem irregularidade; o ponto é saber se concorreram entre si nas cotações."])

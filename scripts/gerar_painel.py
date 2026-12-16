@@ -74,12 +74,14 @@ for p in dsp_arqs:
             e["pagos"][(r["Data Pagamento"], r["Valor Pago"], r["Nrp Docto Fiscal"])] = num(r["Valor Pago"])
 for e in empenhos.values():
     e["pagos"] = [(chave[0], v) for chave, v in e["pagos"].items()]
+# "NNNNN-01" é o empenho original; "NNNNN-02", "-03"... são anulações (estornos, valor negativo) do mesmo empenho.
 dsp = list(empenhos.values())
+n_emp = len({k[0].partition("-")[0] for k in empenhos})
 exportado = lic["DataExportacao"]
 ENT_LIC = API.format(mod="LIC", mes=0) + f" (exportado em {exportado})"
 ENT_REC = API.format(mod="REC", mes=0) + f" (exportado em {rec['DataExportacao']})"
 ENT_CTR = API.format(mod="CTR", mes=0) + f" (exportado em {ctr['DataExportacao']})"
-ENT_DSP = API.format(mod="DSP", mes="1 a 12") + f" ({len(dsp_arqs)} arquivos mensais, {n_linhas_dsp} linhas, {len(dsp)} empenhos)"
+ENT_DSP = API.format(mod="DSP", mes="1 a 12") + f" ({len(dsp_arqs)} arquivos mensais, {n_linhas_dsp} linhas, {n_emp} empenhos e {len(dsp) - n_emp} anulações)"
 
 # ---------------------------------------------------------------- receita
 rec_mes = [sum(num(r[m]) for r in rec["Valores"]) for m in MESES]
@@ -102,7 +104,7 @@ salvar("receita_origem",
 emp_mes, pag_mes = [0.0] * 12, [0.0] * 12
 func, secr = defaultdict(lambda: [0.0, 0.0]), defaultdict(lambda: [0.0, 0.0])
 mod_dsp = defaultdict(float)
-forn = defaultdict(lambda: {"empenhado": 0.0, "pago": 0.0, "empenhos": 0, "mods": defaultdict(float)})
+forn = defaultdict(lambda: {"empenhado": 0.0, "pago": 0.0, "liquido": defaultdict(float), "mods": defaultdict(float)})
 pf_total, pf_cred = 0.0, set()
 for emp in dsp:
     r, e, p = emp["r"], emp["empenhado"], sum(v for _, v in emp["pagos"])
@@ -120,7 +122,8 @@ for emp in dsp:
     cred = r["Credor"].strip()
     if (mm := CNPJ.match(cred)):
         f = forn[(mm.group(1).strip(), mm.group(2))]
-        f["empenhado"] += e; f["pago"] += p; f["empenhos"] += 1; f["mods"][mod] += e
+        f["empenhado"] += e; f["pago"] += p; f["mods"][mod] += e
+        f["liquido"][r["Nro Empenho"].partition("-")[0]] += e  # empenho original + suas anulações
     elif CPF.search(cred):
         pf_total += e; pf_cred.add(cred)
 
@@ -178,9 +181,11 @@ salvar("dispensas_lotes", [{"chave": f"{d}|{f}", "data": d, "finalidade": f, "pr
 
 # ---------------------------------------------------------------- fornecedores (DSP, só pessoa jurídica)
 top_f = sorted(forn.items(), key=lambda x: -x[1]["empenhado"])
-salvar("fornecedores", [{"cnpj": c, "fornecedor": n, "empenhado": r2(f["empenhado"]), "pago": r2(f["pago"]), "empenhos": f["empenhos"],
+salvar("fornecedores", [{"cnpj": c, "fornecedor": n, "empenhado": r2(f["empenhado"]), "pago": r2(f["pago"]),
+                         "empenhos": sum(1 for v in f["liquido"].values() if v > 0.005),
                          "modalidade_principal": max(f["mods"].items(), key=lambda x: x[1])[0]} for (n, c), f in top_f[:15]],
-       ENT_DSP, ["Credores com CNPJ em empenhos de compras (modalidade diferente de Outros). Pessoas físicas não são listadas."])
+       ENT_DSP, ["Credores com CNPJ em empenhos de compras (modalidade diferente de Outros). Pessoas físicas não são listadas.",
+                  "empenhos: quantos empenhos o fornecedor tem, sem contar os anulados por inteiro."])
 
 # ---------------------------------------------------------------- contratos (CTR)
 tipos = defaultdict(lambda: [0, 0.0, 0.0])
